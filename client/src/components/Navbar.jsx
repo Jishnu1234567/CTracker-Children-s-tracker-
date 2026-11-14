@@ -1,101 +1,73 @@
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import logo from '../pages/assets/logo.png';
-import { FaHome, FaUserFriends, FaUserCircle } from 'react-icons/fa';
+import { useState } from 'react';
+import { NavLink, Link, useNavigate } from 'react-router-dom';
 import { FiLogOut } from 'react-icons/fi';
+import LogoMark from './LogoMark';
+import { useAuth } from '../context/auth-context';
+import Avatar from './Avatar';
+
+// Emoji icons keep the app friendly for children.
+const NAV_LINKS = {
+  parent: [
+    { to: '/dashboard', label: 'Home', emoji: '🏡' },
+    { to: '/alerts', label: 'Activity', emoji: '🔔' },
+    { to: '/profile', label: 'Me', emoji: '🙂' },
+  ],
+  child: [
+    { to: '/dashboard', label: 'Home', emoji: '🏡' },
+    { to: '/contacts', label: 'Helpers', emoji: '🤝' },
+    { to: '/share-links', label: 'Share', emoji: '🔗' },
+    { to: '/alerts', label: 'Activity', emoji: '🔔' },
+    { to: '/profile', label: 'Me', emoji: '🙂' },
+  ],
+  admin: [
+    { to: '/admin', label: 'Admin', emoji: '🛡️' },
+    { to: '/alerts', label: 'Alerts', emoji: '🔔' },
+    { to: '/profile', label: 'Me', emoji: '🙂' },
+  ],
+};
 
 export default function Navbar() {
-  const location = useLocation();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
-
-  const hiddenPaths = ['/', '/login', '/register'];
-  const showOnlyLogo = hiddenPaths.includes(location.pathname);
+  const [open, setOpen] = useState(false);
+  const links = NAV_LINKS[user?.role] || [];
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    sessionStorage.clear();
+    logout();
     navigate('/login');
   };
 
-  const Logo = () => (
-    <Link to="/" className="navbar-brand d-flex align-items-center position-relative">
-      <img
-        src={logo}
-        alt="C-Tracker Logo"
-        style={{
-          width: '120px',
-          height: 'auto',
-          objectFit: 'contain',
-          animation: 'pulse 2s infinite ease-in-out',
-        }}
-      />
-    </Link>
-  );
-
-  if (showOnlyLogo) {
-    return (
-      <div className="position-absolute" style={{ top: '10px', left: '20px', zIndex: 1000 }}>
-        <Logo />
-      </div>
-    );
-  }
-
   return (
-    <div className="position-relative">
-      {/* Navbar with background image */}
-      <nav
-        className="navbar navbar-expand-lg navbar-light shadow-lg px-4 py-1" // reduced height here
-        style={{
-          backgroundImage: `url("https://newsroom.arm.com/wp-content/uploads/2024/10/GettyImages-1372155500.jpg")`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          borderRadius: '1rem',
-          margin: '20px',
-        }}
-      >
-        <div className="container d-flex align-items-center justify-content-between">
-          <Link className="navbar-brand d-flex align-items-center" to="/dashboard">
-            <img
-              src={logo}
-              alt="C-Tracker Logo"
-              style={{
-                width: '70px',
-                height: 'auto',
-                objectFit: 'contain',
-                animation: 'pulse 2s infinite ease-in-out',
-                marginRight: '10px',
-              }}
-            />
+    <>
+      <nav className="navbar navbar-expand-lg ct-topbar sticky-top">
+        <div className="container">
+          <Link className="navbar-brand d-flex align-items-center gap-2" to={user?.role === 'admin' ? '/admin' : '/dashboard'}>
+            <LogoMark size={38} />
+            C-Tracker
           </Link>
 
-          <div className="collapse navbar-collapse justify-content-end">
-            <ul className="navbar-nav align-items-center gap-3">
-              <li className="nav-item">
-                <Link to="/dashboard" className="nav-link text-danger d-flex align-items-center gap-2 hover-underline">
-                  <FaHome /> Home
-                </Link>
-              </li>
-              <li className="nav-item">
-                <Link
-                  to="/trusted-contacts"
-                  className="nav-link text-danger d-flex align-items-center gap-2 hover-underline"
-                >
-                  <FaUserFriends /> Trusted Contacts
-                </Link>
-              </li>
-              {/* <li className="nav-item">
-                <Link
-                  to="/profile"
-                  className="nav-link text-danger d-flex align-items-center gap-2 hover-underline"
-                >
-                  <FaUserCircle /> Profile
-                </Link>
-              </li> */}
-              <li className="nav-item">
-                <button
-                  onClick={handleLogout}
-                  className="btn btn-outline-light btn-sm d-flex align-items-center gap-2"
-                  style={{ fontSize: '0.9rem' }}
-                >
+          {/* On phones the bottom tab bar is used instead; this just shows the user + logout */}
+          <div className="d-flex d-lg-none align-items-center gap-2">
+            <Avatar name={user?.name} size={34} />
+            <button className="btn btn-sm btn-soft" onClick={handleLogout} aria-label="Log out"><FiLogOut /></button>
+          </div>
+
+          <div className={`collapse navbar-collapse ${open ? 'show' : ''}`}>
+            <ul className="navbar-nav ms-auto align-items-lg-center gap-lg-1">
+              {links.map(({ to, label, emoji }) => (
+                <li className="nav-item" key={to}>
+                  <NavLink to={to} onClick={() => setOpen(false)} className="nav-link d-flex align-items-center gap-2">
+                    <span aria-hidden="true">{emoji}</span> {label}
+                  </NavLink>
+                </li>
+              ))}
+              <li className="nav-item ms-lg-3 d-flex align-items-center gap-2">
+                <Avatar name={user?.name} size={36} />
+                <div className="lh-sm me-2">
+                  <div className="fw-bold small">{user?.name}</div>
+                  <div className="text-secondary text-capitalize" style={{ fontSize: '0.75rem' }}>{user?.role}</div>
+                </div>
+                <button onClick={handleLogout} className="btn btn-sm btn-soft d-flex align-items-center gap-1">
                   <FiLogOut /> Logout
                 </button>
               </li>
@@ -104,18 +76,14 @@ export default function Navbar() {
         </div>
       </nav>
 
-      {/* Custom Animations */}
-      <style>{`
-        @keyframes pulse {
-          0%, 100% { transform: scale(1); opacity: 1; }
-          50% { transform: scale(1.1); opacity: 0.9; }
-        }
-
-        .hover-underline:hover {
-          text-decoration: underline;
-          color: #ffc107 !important;
-        }
-      `}</style>
-    </div>
+      <nav className="ct-tabbar d-lg-none" aria-label="Main">
+        {links.map(({ to, label, emoji }) => (
+          <NavLink key={to} to={to}>
+            <span className="ct-tab-ico" aria-hidden="true">{emoji}</span>
+            {label}
+          </NavLink>
+        ))}
+      </nav>
+    </>
   );
 }

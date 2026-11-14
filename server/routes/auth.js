@@ -1,38 +1,66 @@
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import dotenv from 'dotenv';
 import User from '../models/User.js';
-
-dotenv.config();
+import { requireAuth } from '../middleware/auth.js';
+import { isEmail, normEmail } from '../utils/validate.js';
 
 const router = express.Router();
-const JWT_SECRET = process.env.JWT_SECRET;
 
-// Register
+const signToken = (user) =>
+  jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, {
+    expiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  });
+
+// POST /api/auth/register  { name, email, password, role: 'parent' | 'child', phone? }
 router.post('/register', async (req, res) => {
-  const { name, email, password } = req.body;
-  const hashed = await bcrypt.hash(password, 10);
-  const user = new User({ name, email, password: hashed });
-  try {
-    await user.save();
-    res.json({ message: 'User registered' });
-  } catch (err) {
-    res.status(400).json({ error: 'Email already in use' });
+  const { name, password, role = 'parent', phone = '' } = req.body || {};
+  const email = normEmail(req.body?.email);
+
+  if (!name?.trim()) return res.status(400).json({ error: 'Name is required' });
+  if (!isEmail(email)) return res.status(400).json({ error: 'Enter a valid email address' });
+  if (!password || password.length < 6) {
+    return res.status(400).json({ error: 'Password must be at least 6 characters' });
   }
+  if (!['parent', 'child'].includes(role)) {
+    return res.status(400).json({ error: 'Role must be parent or child' });
+  }
+  if (await User.exists({ email })) {
+    return res.status(409).json({ error: 'An account with this email already exists' });
+  }
+
+  const user = await User.create({
+    name: name.trim(),
+    email,
+    password: await bcrypt.hash(password, 10),
+    role,
+    phone: String(phone).trim(),
+  });
+
+  res.status(201).json({ token: signToken(user), user: user.toPublic() });
 });
 
-// Login
+// POST /api/auth/login  { email, password }
 router.post('/login', async (req, res) => {
-  const { email, password } = req.body;
-  const user = await User.findOne({ email });
-  if (!user) return res.status(401).json({ error: 'Invalid email' });
+  const email = normEmail(req.body?.email);
+  const password = req.body?.password || '';
 
-  const match = await bcrypt.compare(password, user.password);
-  if (!match) return res.status(401).json({ error: 'Wrong password' });
+  const user = await User.findOne({ email }).select('+password');
+  // Same message for unknown email and wrong password, so accounts can't be enumerated.
+  if (!user || !(await bcrypt.compare(password, user.password))) {
+    return res.status(401).json({ error: 'Incorrect email or password' });
+  }
+  if (!user.isActive) return res.status(403).json({ error: 'Your account has been disabled by an admin' });
 
-  const token = jwt.sign({ id: user._id }, JWT_SECRET, { expiresIn: '2h' });
-  res.json({ token, user: { id: user._id, name: user.name, email: user.email } });
+  user.lastLoginAt = new Date();
+  await user.save();
+
+  res.json({ token: signToken(user), user: user.toPublic() });
+});
+
+// GET /api/auth/me
+router.get('/me', requireAuth, (req, res) => {
+  res.json({ user: req.user.toPublic() });
 });
 
 export default router;

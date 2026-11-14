@@ -1,91 +1,96 @@
 import { useState } from 'react';
-import axios from 'axios';
 import { useNavigate, Link } from 'react-router-dom';
+import { useAuth } from '../context/auth-context';
+import { errMsg } from '../lib/api';
+import AuthShell from './AuthShell';
+
+const ROLES = [
+  { value: 'parent', emoji: '👩', title: 'I’m a parent', desc: 'Keep an eye on my kids' },
+  { value: 'child', emoji: '🧒', title: 'I’m a kid', desc: 'Share where I am & get help' },
+];
 
 export default function Register() {
-  const [form, setForm] = useState({ name: '', email: '', password: '' });
+  const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '', phone: '', role: 'parent' });
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const { register } = useAuth();
   const navigate = useNavigate();
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError('');
+    if (!form.name.trim()) return setError('Please enter your name');
+    if (form.password.length < 6) return setError('Password must be at least 6 characters');
+    if (form.password !== form.confirm) return setError('Passwords do not match');
+    setBusy(true);
     try {
-      await axios.post('http://localhost:5000/api/auth/register', form);
-      navigate('/login');
+      const { confirm: _confirm, ...payload } = form;
+      await register(payload);
+      navigate('/dashboard', { replace: true });
     } catch (err) {
-      alert('Email already registered');
+      setError(errMsg(err, 'Registration failed'));
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
-    <div
-      className="d-flex justify-content-center align-items-center vh-100 vw-100"
-      style={{
-        backgroundImage: 'url("https://techcrunch.com/wp-content/uploads/2019/03/location-tracking-2.gif")',
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat',
-        overflow: 'hidden',
-        position: 'relative',
-       
-        
-      }}
+    <AuthShell
+      loadAnimation={() => import('./assets/people.json')}
+      sideTitle="Join your family circle 💜"
+      sideText="Parents and kids each make their own account, then link up in one tap."
+      title="Create your account"
+      subtitle="First, tell us who you are."
     >
-      {/* 📝 Registration Form */}
-      <div
-        className="card shadow-lg p-4 rounded-4"
-        style={{
-          width: '100%',
-          maxWidth: '400px',
-          backgroundColor: 'rgba(221, 182, 149, 0.92)',
-          zIndex: 1,
-           opacity:0.75
-        }}
-      >
-        <div className="text-center mb-3">
-          <img
-            src="https://img.freepik.com/premium-photo/3d-gps-icon-pin-marker-location-map-pointers_1135385-79334.jpg"
-            alt="Register"
-            width={70}
-            className="mb-2"
-          />
-          <h4 className="fw-bold text-primary">
-             Register to <span className="text-dark">C-Tracker</span>
-          </h4>
+      <form onSubmit={handleSubmit} noValidate>
+        {error && <div className="alert alert-danger py-2 rounded-4">{error}</div>}
+
+        <div className="row g-2 mb-4" role="radiogroup" aria-label="Account type">
+          {ROLES.map((r) => (
+            <div className="col-6" key={r.value}>
+              <input type="radio" className="btn-check" name="role" id={`role-${r.value}`} value={r.value}
+                checked={form.role === r.value} onChange={set('role')} />
+              <label className="ct-role-card" htmlFor={`role-${r.value}`}>
+                <span className="fs-1 lh-1">{r.emoji}</span>
+                <span className="fw-bold">{r.title}</span>
+                <span className="small text-secondary">{r.desc}</span>
+              </label>
+            </div>
+          ))}
         </div>
 
-        <form onSubmit={handleSubmit}>
-          <input
-            className="form-control mb-3 rounded-pill"
-            placeholder="👤 Name"
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-            required
-          />
-          <input
-            className="form-control mb-3 rounded-pill"
-            placeholder="📧 Email"
-            type="email"
-            onChange={(e) => setForm({ ...form, email: e.target.value })}
-            required
-          />
-          <input
-            className="form-control mb-4 rounded-pill"
-            placeholder="🔒 Password"
-            type="password"
-            onChange={(e) => setForm({ ...form, password: e.target.value })}
-            required
-          />
-          <button className="btn btn-primary w-100 rounded-pill fw-bold">
-             Register
-          </button>
-        </form>
-
-        <div className="text-center mt-3">
-          <small>
-            Already have an account?{' '}
-            <Link to="/login" className="text-decoration-none">Login</Link>
-          </small>
+        <div className="row g-2">
+          <div className="col-sm-6">
+            <label className="form-label fw-bold small" htmlFor="rname">Name</label>
+            <input id="rname" className="form-control" autoComplete="name" value={form.name} onChange={set('name')} required />
+          </div>
+          <div className="col-sm-6">
+            <label className="form-label fw-bold small" htmlFor="rphone">Phone <span className="text-secondary fw-normal">(optional)</span></label>
+            <input id="rphone" className="form-control" type="tel" autoComplete="tel" value={form.phone} onChange={set('phone')} />
+          </div>
+          <div className="col-12">
+            <label className="form-label fw-bold small" htmlFor="remail">Email</label>
+            <input id="remail" className="form-control" type="email" autoComplete="email" value={form.email} onChange={set('email')} required />
+            {form.role === 'child' && <div className="form-text">Your parent will use this email to find you.</div>}
+          </div>
+          <div className="col-sm-6">
+            <label className="form-label fw-bold small" htmlFor="rpw">Password</label>
+            <input id="rpw" className="form-control" type="password" autoComplete="new-password" value={form.password} onChange={set('password')} required />
+          </div>
+          <div className="col-sm-6">
+            <label className="form-label fw-bold small" htmlFor="rpw2">Confirm password</label>
+            <input id="rpw2" className="form-control" type="password" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} required />
+          </div>
         </div>
-      </div>
-    </div>
+
+        <button className="btn btn-primary btn-lg w-100 mt-4" disabled={busy}>
+          {busy ? 'Creating your account…' : `Create ${form.role === 'child' ? 'kid' : 'parent'} account`}
+        </button>
+      </form>
+      <p className="text-center mt-4 mb-0">
+        Already have an account? <Link to="/login" className="fw-bold">Log in</Link>
+      </p>
+    </AuthShell>
   );
 }

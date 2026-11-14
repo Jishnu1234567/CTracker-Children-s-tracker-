@@ -1,0 +1,36 @@
+# Render blueprint for the C-Tracker API (backend).
+# In Render: New + → Blueprint → pick this repo. Secret values are entered in the Render dashboard.
+services:
+  - type: web
+    name: ctracker-api
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: SMTP_SERVICE
+        value: gmail
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: CLIENT_URL # e.g. https://ctracker.vercel.app
+        sync: false
+      - key: PUBLIC_API_URL # e.g. https://ctracker-api.onrender.com
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
